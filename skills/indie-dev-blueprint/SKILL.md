@@ -12,7 +12,7 @@ license: MIT
 compatibility: Node.js 18+ (zero external dependencies). Cross-tool compatible (Antigravity, Claude Code, Codex, Cursor).
 metadata:
   author: ghkkdb
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Indie Dev Blueprint · 独立开发者黄金工程蓝图
@@ -51,7 +51,10 @@ metadata:
    - **AI 定制层级边界**：是否把通用专家技能锁死在业务仓文档、把 MCP 混入技能目录、或缺少独立 `review` / `release` SOP（见 [五层定制边界](./references/customization-layers.md)）。
    - **上下文预算与规则腐烂**：`AGENTS.md` 或 Rules 是否超长、写死了过时版本/行数快照、或可用脚本自动拦截的红线仍在靠文字祈祷（见 [上下文预算与防规则腐烂](./references/anti-rule-rot.md)）。
    - **测试分层**：是否把毫秒单测、集成回归与重型仿真/截图混成巨石测试脚本。
-4. **提出按 ROI 排序的最小升级方案**：先补不可变 Tag / `.env.example` / `check_repo_health.mjs` 硬门禁，再清理规则漂移与拆分文档；**未经确认绝不直接覆盖已有文件**（调用 `init_project.mjs` 默认安全跳过已存在文件）。
+4. **提出按 ROI 排序的最小升级方案（ELI5 后果先行）**：
+   - 汇报每项风险时，先用 **1 句 ELI5 大白话**说清“不改会出什么事”，再给出精确的工程改法与对应命令（如先补不可变 Tag / `.env.example` / `check_repo_health.mjs` 硬门禁，再清理规则漂移与拆分文档）；
+   - **克制边界**：ELI5 仅用于与人类对齐价值和风险，严禁用比喻弱化 `AGENTS.md`、`.agents/rules/` 或门禁脚本的精确条文；
+   - **未经确认绝不直接覆盖已有文件**（调用 `init_project.mjs` 默认安全跳过已存在文件）。
 
 ### 模式 C：按需单点接入（Individual Guardrail / SOP）
 
