@@ -1,6 +1,6 @@
 {
   "name": "indie-dev-blueprint",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": false,
   "description": "Universal indie developer project blueprint & AI agent (.agents) engineering skill: SSOT docs, ADR, 5-layer Rules/Skills/Hooks/MCP/Plugins architecture, zero-dep scaffolder & repo health linter.",
   "type": "module",
