@@ -90,6 +90,10 @@ test('init_project.mjs scaffolds node + hooks with zero leftover placeholders an
     assert.equal(/\{\{[A-Z0-9_]+\}\}/.test(content), false, `Leftover placeholder in ${filePath}`);
   }
 
+  assert.match(fs.readFileSync(path.join(tmp, 'docs', 'SPEC.md'), 'utf8'), /ELI5/);
+  assert.match(fs.readFileSync(path.join(tmp, '.agents', 'skills', 'mysaas-spec', 'SKILL.md'), 'utf8'), /ELI5 Sanity Check/);
+  assert.match(fs.readFileSync(path.join(tmp, '.agents', 'skills', 'mysaas-review', 'SKILL.md'), 'utf8'), /ELI5/);
+
   const health = spawnSync(
     process.execPath,
     [path.join(tmp, '.agents', 'scripts', 'check_repo_health.mjs'), '--root', tmp, '--strict', '--json'],
