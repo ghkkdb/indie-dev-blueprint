@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { runRepoHealthCheck } from '../skills/indie-dev-blueprint/scripts/check_repo_health.mjs';
+import { STACK_PRESETS, initProject } from '../skills/indie-dev-blueprint/scripts/init_project.mjs';
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(TEST_DIR, '..');
+const INIT_SCRIPT = path.join(REPO_ROOT, 'skills', 'indie-dev-blueprint', 'scripts', 'init_project.mjs');
+const HEALTH_SCRIPT = path.join(REPO_ROOT, 'skills', 'indie-dev-blueprint', 'scripts', 'check_repo_health.mjs');
+
+function makeTempDir(prefix = 'indie-blueprint-test-') {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function collectFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...collectFiles(full));
+    } else if (entry.isFile()) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+test('init_project.mjs --dry-run creates zero files and exits 0', (t) => {
+  const tmp = makeTempDir();
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const proc = spawnSync(
+    process.execPath,
+    [INIT_SCRIPT, '--target', tmp, '--name', 'DryApp', '--prefix', 'dryapp', '--stack', 'node', '--dry-run'],
+    { encoding: 'utf8' },
+  );
+
+  assert.equal(proc.status, 0, proc.stderr);
+  assert.match(proc.stdout, /\[DRY-RUN\]/);
+  assert.deepEqual(fs.readdirSync(tmp), []);
+});
+
+test('init_project.mjs scaffolds node + hooks with zero leftover placeholders and passes strict health check', (t) => {
+  const tmp = makeTempDir();
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const proc = spawnSync(
+    process.execPath,
+    [INIT_SCRIPT, '--target', tmp, '--name', 'My SaaS', '--prefix', 'mysaas', '--stack', 'node', '--with-hooks'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(proc.status, 0, proc.stderr);
+
+  const expectedPaths = [
+    'AGENTS.md',
+    '.editorconfig',
+    '.env.example',
+    '.gitignore',
+    '.github/workflows/ci.yml',
+    '.agents/hooks.json',
+    '.agents/repo-health.json',
+    '.agents/scripts/check_repo_health.mjs',
+    '.agents/rules/engineering-invariants.md',
+    '.agents/rules/docs-and-compliance.md',
+    '.agents/skills/mysaas-spec/SKILL.md',
+    '.agents/skills/mysaas-verify/SKILL.md',
+    '.agents/skills/mysaas-review/SKILL.md',
+    '.agents/skills/mysaas-doc-sync/SKILL.md',
+    '.agents/skills/mysaas-release/SKILL.md',
+    'docs/SPEC.md',
+    'docs/ARCHITECTURE.md',
+    'docs/DECISIONS.md',
+    'docs/TASKS.md',
+    'docs/CHANGELOG.md',
+    'docs/RUNBOOK.md',
+  ];
+
+  for (const rel of expectedPaths) {
+    assert.equal(fs.existsSync(path.join(tmp, rel)), true, `Missing generated file: ${rel}`);
+  }
+
+  for (const filePath of collectFiles(tmp)) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    assert.equal(/\{\{[A-Z0-9_]+\}\}/.test(content), false, `Leftover placeholder in ${filePath}`);
+  }
+
+  const health = spawnSync(
+    process.execPath,
+    [path.join(tmp, '.agents', 'scripts', 'check_repo_health.mjs'), '--root', tmp, '--strict', '--json'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(health.status, 0, `Health check failed:\n${health.stdout}\n${health.stderr}`);
+  const parsed = JSON.parse(health.stdout);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.stats.errorCount, 0);
+  assert.equal(parsed.stats.warningCount, 0);
+});
+
+test('init_project.mjs preserves existing files without --force and overwrites with --force', (t) => {
+  const tmp = makeTempDir();
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  initProject({ target: tmp, name: 'KeepTest', prefix: 'keep', stack: 'python' });
+  const specPath = path.join(tmp, 'docs', 'SPEC.md');
+  fs.writeFileSync(specPath, '# Custom User Spec\n', 'utf8');
+
+  const second = initProject({ target: tmp, name: 'KeepTest', prefix: 'keep', stack: 'python', force: false });
+  assert.ok(second.skipped.includes('docs/SPEC.md'));
+  assert.equal(fs.readFileSync(specPath, 'utf8'), '# Custom User Spec\n');
+
+  const third = initProject({ target: tmp, name: 'KeepTest', prefix: 'keep', stack: 'python', force: true });
+  assert.ok(third.overwritten.includes('docs/SPEC.md'));
+  assert.notEqual(fs.readFileSync(specPath, 'utf8'), '# Custom User Spec\n');
+});
+
+test('init_project.mjs supports all 7 stacks and rejects unknown stack', (t) => {
+  const stacks = Object.keys(STACK_PRESETS);
+  assert.deepEqual(stacks.sort(), ['generic', 'go', 'godot', 'mobile', 'node', 'python', 'rust']);
+
+  for (const stack of stacks) {
+    const tmp = makeTempDir(`bp-${stack}-`);
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const res = initProject({ target: tmp, name: `App-${stack}`, prefix: stack, stack });
+    assert.ok(res.created.length >= 18);
+    const report = runRepoHealthCheck({ root: tmp, strict: true });
+    assert.equal(report.ok, true, `Strict check failed for stack ${stack}: ${JSON.stringify(report)}`);
+  }
+
+  const badTmp = makeTempDir('bp-bad-');
+  t.after(() => fs.rmSync(badTmp, { recursive: true, force: true }));
+  const badProc = spawnSync(
+    process.execPath,
+    [INIT_SCRIPT, '--target', badTmp, '--stack', 'unknown_stack'],
+    { encoding: 'utf8' },
+  );
+  assert.notEqual(badProc.status, 0);
+  assert.match(badProc.stderr, /Unknown stack/);
+});
+
+test('check_repo_health.mjs catches broken links, absolute paths, logs/ refs, .env leaks, bad skills, rule rot, and version mismatches while ignoring fenced code blocks', (t) => {
+  const tmp = makeTempDir();
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  initProject({ target: tmp, name: 'LintCases', prefix: 'lc', stack: 'node' });
+
+  // Case A: broken link, file:// URI, logs/ link, and Windows absolute path in prose vs safe fenced/inline code
+  const winDriveSample = ['C:', 'Users', 'demo', 'secret.txt'].join('\\');
+  const fileUriSample = 'file://' + '/tmp/local.md';
+  fs.writeFileSync(
+    path.join(tmp, 'docs', 'SPEC.md'),
+    [
+      '# LintCases Spec',
+      '',
+      'Broken [missing](missing-doc.md)',
+      `Local URI [uri](${fileUriSample})`,
+      'Temp ref [log](../logs/run.log)',
+      `Prose path ${winDriveSample}`,
+      '',
+      'Safe inline code `' + winDriveSample + '` and `[broken](nope.md)`.',
+      '',
+      '```text',
+      winDriveSample,
+      '[ignored](does-not-exist.md)',
+      '```',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+
+  // Case B: .env present without .env.example and without .gitignore rule
+  fs.rmSync(path.join(tmp, '.env.example'));
+  fs.writeFileSync(path.join(tmp, '.gitignore'), 'node_modules/\n', 'utf8');
+  fs.writeFileSync(path.join(tmp, '.env'), 'SECRET=1\n', 'utf8');
+
+  // Case C: skill missing frontmatter
+  const badSkillDir = path.join(tmp, '.agents', 'skills', 'lc-broken');
+  fs.mkdirSync(badSkillDir, { recursive: true });
+  fs.writeFileSync(path.join(badSkillDir, 'SKILL.md'), '# Missing Frontmatter\n', 'utf8');
+
+  // Case D: rule rot warning (line snapshot & hardcoded version)
+  fs.writeFileSync(
+    path.join(tmp, '.agents', 'rules', 'rot.md'),
+    '---\ntrigger: always_on\n---\n\n该模块已超过 1500 行，当前为 v2.3.4 规则。\n',
+    'utf8',
+  );
+
+  // Case E: version mismatch across configured versionFiles
+  fs.writeFileSync(path.join(tmp, 'package.json'), '{"version": "1.0.0"}\n', 'utf8');
+  fs.writeFileSync(path.join(tmp, 'manifest.txt'), 'app_version=1.0.1\n', 'utf8');
+  fs.writeFileSync(
+    path.join(tmp, '.agents', 'repo-health.json'),
+    JSON.stringify({
+      versionFiles: [
+        { path: 'package.json', regex: '"version"\\s*:\\s*"([^"]+)"' },
+        { path: 'manifest.txt', regex: '^app_version=(.+)$' },
+      ],
+    }),
+    'utf8',
+  );
+
+  const report = runRepoHealthCheck({ root: tmp, strict: true });
+  assert.equal(report.ok, false);
+
+  const errorCodes = new Set(report.errors.map((e) => e.code));
+  const warningCodes = new Set(report.warnings.map((w) => w.code));
+
+  assert.ok(errorCodes.has('BROKEN_LINK'));
+  assert.ok(errorCodes.has('FILE_URI_LINK'));
+  assert.ok(errorCodes.has('FORBIDDEN_LINK_TARGET'));
+  assert.ok(errorCodes.has('MACHINE_ABSOLUTE_PATH'));
+  assert.ok(errorCodes.has('ENV_NOT_GITIGNORED'));
+  assert.ok(errorCodes.has('INVALID_SKILL_FRONTMATTER'));
+  assert.ok(errorCodes.has('VERSION_MISMATCH'));
+
+  assert.ok(warningCodes.has('MISSING_ENV_EXAMPLE'));
+  assert.ok(warningCodes.has('RULE_ROT_LINE_SNAPSHOT'));
+  assert.ok(warningCodes.has('RULE_ROT_VERSION_SNAPSHOT'));
+
+  // Ensure code block and inline code inside SPEC.md were NOT flagged
+  const specErrors = report.errors.filter((e) => e.file === 'docs/SPEC.md');
+  assert.equal(specErrors.length, 4, `Unexpected extra errors in SPEC.md: ${JSON.stringify(specErrors)}`);
+});
+
+test('self-check dogfooding: indie-dev-blueprint repository passes strict health check', () => {
+  const proc = spawnSync(
+    process.execPath,
+    [HEALTH_SCRIPT, '--root', REPO_ROOT, '--strict', '--json'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(proc.status, 0, `Self lint failed:\n${proc.stdout}\n${proc.stderr}`);
+  const report = JSON.parse(proc.stdout);
+  assert.equal(report.ok, true);
+  assert.equal(report.stats.errorCount, 0);
+  assert.equal(report.stats.warningCount, 0);
+});
