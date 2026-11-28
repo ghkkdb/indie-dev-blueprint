@@ -1,0 +1,27 @@
+{
+  "repo-health-after-command": {
+    "enabled": false,
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./.agents/scripts/check_repo_health.mjs --root .",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "repo-health-before-stop": {
+    "enabled": false,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./.agents/scripts/check_repo_health.mjs --root . --strict",
+        "timeout": 15
+      }
+    ]
+  }
+}

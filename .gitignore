@@ -1,0 +1,14 @@
+node_modules/
+logs/
+tmp/
+dist/
+.DS_Store
+Thumbs.db
+
+.env
+.env.*
+!.env.example
+
+.tools/
+.vscode/
+.idea/

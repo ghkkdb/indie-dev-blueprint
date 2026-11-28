@@ -1,0 +1,29 @@
+{
+  "name": "indie-dev-blueprint",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Universal indie developer project blueprint & AI agent (.agents) engineering skill: SSOT docs, ADR, 5-layer Rules/Skills/Hooks/MCP/Plugins architecture, zero-dep scaffolder & repo health linter.",
+  "type": "module",
+  "license": "MIT",
+  "author": "GH_KKDB <2310794041@qq.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ghkkdb/indie-dev-blueprint.git"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/blueprint.test.mjs",
+    "lint": "node skills/indie-dev-blueprint/scripts/check_repo_health.mjs --root . --strict"
+  },
+  "keywords": [
+    "indie-dev",
+    "agent-skills",
+    "agents-md",
+    "project-template",
+    "ssot",
+    "adr",
+    "devtools"
+  ]
+}
