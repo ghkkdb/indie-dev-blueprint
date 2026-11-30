@@ -132,6 +132,12 @@ test('init_project.mjs supports all 7 stacks and rejects unknown stack', (t) => 
     t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
     const res = initProject({ target: tmp, name: `App-${stack}`, prefix: stack, stack });
     assert.ok(res.created.length >= 18);
+    if (stack === 'generic') {
+      const gi = fs.readFileSync(path.join(tmp, '.gitignore'), 'utf8');
+      assert.match(gi, /^out\/$/m);
+      assert.match(gi, /^dist\/$/m);
+      assert.match(gi, /^build\/$/m);
+    }
     const report = runRepoHealthCheck({ root: tmp, strict: true });
     assert.equal(report.ok, true, `Strict check failed for stack ${stack}: ${JSON.stringify(report)}`);
   }
@@ -231,7 +237,117 @@ test('check_repo_health.mjs catches broken links, absolute paths, logs/ refs, .e
   assert.equal(specErrors.length, 4, `Unexpected extra errors in SPEC.md: ${JSON.stringify(specErrors)}`);
 });
 
+test('check_repo_health.mjs validates .env / .env.* gitignore rules strictly across root and nested paths', (t) => {
+  // 1. Only ".env" in .gitignore must fail when ".env.local" exists
+  {
+    const tmp = makeTempDir('bp-env-local-');
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    initProject({ target: tmp, name: 'EnvLocal', prefix: 'el', stack: 'node' });
+    fs.writeFileSync(path.join(tmp, '.gitignore'), '.env\n', 'utf8');
+    fs.writeFileSync(path.join(tmp, '.env.local'), 'TOKEN=1\n', 'utf8');
+    const report = runRepoHealthCheck({ root: tmp, strict: true });
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((e) => e.code === 'ENV_NOT_GITIGNORED' && e.message.includes('.env.local')));
+  }
+
+  // 2. Anchored "/.env" in root .gitignore must fail when "apps/web/.env" exists
+  {
+    const tmp = makeTempDir('bp-env-anchored-');
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    initProject({ target: tmp, name: 'EnvAnchored', prefix: 'ea', stack: 'node' });
+    fs.writeFileSync(path.join(tmp, '.gitignore'), '/.env\n', 'utf8');
+    fs.mkdirSync(path.join(tmp, 'apps', 'web'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'apps', 'web', '.env'), 'TOKEN=1\n', 'utf8');
+    const report = runRepoHealthCheck({ root: tmp, strict: true });
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((e) => e.code === 'ENV_NOT_GITIGNORED' && e.message.includes('apps/web/.env')));
+  }
+
+  // 3. Negated "!.env.local" must fail even when ".env.*" is present
+  {
+    const tmp = makeTempDir('bp-env-negated-');
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    initProject({ target: tmp, name: 'EnvNegated', prefix: 'en', stack: 'node' });
+    fs.writeFileSync(path.join(tmp, '.gitignore'), '.env.*\n!.env.local\n', 'utf8');
+    fs.writeFileSync(path.join(tmp, '.env.local'), 'TOKEN=1\n', 'utf8');
+    const report = runRepoHealthCheck({ root: tmp, strict: true });
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((e) => e.code === 'ENV_NOT_GITIGNORED' && e.message.includes('.env.local')));
+  }
+
+  // 4. Root ".env" + ".env.*" + "!.env.example" protects both root and nested .env.local
+  {
+    const tmp = makeTempDir('bp-env-root-ok-');
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    initProject({ target: tmp, name: 'EnvRootOk', prefix: 'ero', stack: 'node' });
+    fs.writeFileSync(path.join(tmp, '.gitignore'), '.env\n.env.*\n!.env.example\n', 'utf8');
+    fs.writeFileSync(path.join(tmp, '.env.local'), 'TOKEN=1\n', 'utf8');
+    fs.mkdirSync(path.join(tmp, 'apps', 'web'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'apps', 'web', '.env.local'), 'TOKEN=2\n', 'utf8');
+    const report = runRepoHealthCheck({ root: tmp, strict: true });
+    assert.equal(report.ok, true, JSON.stringify(report));
+  }
+
+  // 5. Nested .gitignore + local .env.example passes even without root ignore or root .env.example
+  {
+    const tmp = makeTempDir('bp-env-nested-ok-');
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(tmp, '.gitignore'), 'node_modules/\n', 'utf8');
+    fs.mkdirSync(path.join(tmp, 'apps', 'web'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'apps', 'web', '.gitignore'), '.env.local\n', 'utf8');
+    fs.writeFileSync(path.join(tmp, 'apps', 'web', '.env.example'), 'TOKEN=\n', 'utf8');
+    fs.writeFileSync(path.join(tmp, 'apps', 'web', '.env.local'), 'TOKEN=secret\n', 'utf8');
+    const report = runRepoHealthCheck({ root: tmp, strict: true });
+    assert.equal(report.ok, true, JSON.stringify(report));
+  }
+
+  // 6. Directory-only rule ("secrets/") protects secrets/.env
+  {
+    const tmp = makeTempDir('bp-env-dir-ok-');
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    initProject({ target: tmp, name: 'EnvDirOk', prefix: 'edo', stack: 'node' });
+    fs.writeFileSync(path.join(tmp, '.gitignore'), 'secrets/\n', 'utf8');
+    fs.mkdirSync(path.join(tmp, 'secrets'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'secrets', '.env'), 'TOKEN=secret\n', 'utf8');
+    const report = runRepoHealthCheck({ root: tmp, strict: true });
+    assert.equal(report.ok, true, JSON.stringify(report));
+  }
+});
+
+test('check_repo_health.mjs scans .pem, source files, and .env.example for private key headers while skipping gitignored local .env', (t) => {
+  const tmp = makeTempDir('bp-key-scan-');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  initProject({ target: tmp, name: 'KeyScan', prefix: 'ks', stack: 'node' });
+  fs.writeFileSync(path.join(tmp, '.gitignore'), '.env\n.env.*\n!.env.example\n', 'utf8');
+
+  const fakeRsaHeader = '-----BEGIN ' + 'RSA PRIVATE KEY-----';
+  const fakeGenericHeader = '-----BEGIN ' + 'PRIVATE KEY-----';
+
+  fs.mkdirSync(path.join(tmp, 'certs'), { recursive: true });
+  fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'certs', 'dev.pem'), `${fakeRsaHeader}\nMOCK\n`, 'utf8');
+  fs.writeFileSync(path.join(tmp, 'src', 'leaked.js'), `const k = "${fakeGenericHeader}";\n`, 'utf8');
+  fs.writeFileSync(path.join(tmp, '.env.example'), `KEY="${fakeGenericHeader}"\n`, 'utf8');
+  fs.writeFileSync(path.join(tmp, '.env'), `REAL_KEY="${fakeRsaHeader}"\n`, 'utf8');
+
+  const report = runRepoHealthCheck({ root: tmp, strict: true });
+  assert.equal(report.ok, false);
+  assert.equal(
+    report.errors.some((e) => e.code === 'ENV_NOT_GITIGNORED'),
+    false,
+    `Unexpected ENV_NOT_GITIGNORED: ${JSON.stringify(report.errors)}`,
+  );
+
+  const keyFiles = report.errors
+    .filter((e) => e.code === 'PRIVATE_KEY_HEADER')
+    .map((e) => e.file)
+    .sort();
+  assert.deepEqual(keyFiles, ['.env.example', 'certs/dev.pem', 'src/leaked.js']);
+});
+
 test('self-check dogfooding: indie-dev-blueprint repository passes strict health check', () => {
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, '.agents', 'repo-health.json')), true);
   const proc = spawnSync(
     process.execPath,
     [HEALTH_SCRIPT, '--root', REPO_ROOT, '--strict', '--json'],

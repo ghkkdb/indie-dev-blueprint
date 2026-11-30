@@ -1,0 +1,30 @@
+{
+  "maxAgentsLines": 120,
+  "maxRuleLines": 80,
+  "excludePaths": [
+    ".git",
+    "node_modules",
+    "dist",
+    "build",
+    "builds",
+    "target",
+    ".tools",
+    "logs",
+    ".agents/vendor"
+  ],
+  "forbiddenLinkPrefixes": [
+    "logs/",
+    ".tools/",
+    "tmp/"
+  ],
+  "versionFiles": [
+    {
+      "path": "package.json",
+      "regex": "\"version\"\\s*:\\s*\"([^\"]+)\""
+    },
+    {
+      "path": "skills/indie-dev-blueprint/SKILL.md",
+      "regex": "^\\s*version:\\s*\"?([^\"\\s]+)\"?\\s*$"
+    }
+  ]
+}
