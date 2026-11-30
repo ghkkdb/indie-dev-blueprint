@@ -4,7 +4,7 @@
 
 | `--stack` | 适用项目 | 默认验证命令（`VERIFY_COMMAND`） | 默认代码 Glob | `.gitignore` 重点增量 |
 |---|---|---|---|---|
-| `generic` | 通用工具 / 多语言混合 | `<填入你的项目测试命令>` | `src/**/*, scripts/**/*` | `out/`, `dist/` |
+| `generic` | 通用工具 / 多语言混合 | `<填入你的项目测试命令>` | `src/**/*, scripts/**/*` | `out/`, `dist/`, `build/` |
 | `node` | Web / SaaS / CLI / TS / JS | `npm test` | `src/**/*, scripts/**/*, tests/**/*, package.json` | `node_modules/`, `.next/`, `coverage/` |
 | `python` | 后端 / 数据 / AI / 脚本工具 | `pytest` | `src/**/*, app/**/*, tests/**/*, pyproject.toml` | `.venv/`, `__pycache__/`, `.pytest_cache/`, `*.py[cod]` |
 | `rust` | 高性能服务 / CLI / 系统工具 | `cargo test` | `src/**/*, tests/**/*, Cargo.toml` | `target/` |

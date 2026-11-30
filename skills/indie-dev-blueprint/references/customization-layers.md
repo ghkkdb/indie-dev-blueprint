@@ -14,6 +14,8 @@
 | **MCP Servers** | `mcp_config.json` | **外部手脚与数据源**：连接数据库、API、浏览器、本地编辑器 | 启动时连接并暴露为可调用工具 | **不直接放业务仓**；放全局配置或封装进 Plugin |
 | **Plugins** | `.agents/plugins/<name>/` 或全局 | **整包分发单元**：把 MCP + Rules + Skills + Hooks 打包并命名空间隔离 | 启用插件时整套激活，禁用时整套卸载 | 团队/项目专属套件可入库 |
 
+> **Hooks 跨宿主说明**：模板 `resources/templates/hooks.example.json` 按 Antigravity 的 `.agents/hooks.json` 格式编写（默认 `enabled: false`）。若使用 Claude Code 等其他宿主（如 `settings.json` 中的 `hooks`），只需按宿主规范调整外层 JSON 字段，内层直接复用同一条可移植脚本命令即可。
+
 ---
 
 ## 2. MCP 不放进 `skills/`：正确安放与协作方式

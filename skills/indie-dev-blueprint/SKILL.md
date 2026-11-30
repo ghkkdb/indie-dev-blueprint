@@ -32,9 +32,10 @@ metadata:
    node ./scripts/init_project.mjs --target <dir> --name "<name>" --prefix <prefix> --stack <stack> --dry-run
    node ./scripts/init_project.mjs --target <dir> --name "<name>" --prefix <prefix> --stack <stack>
    ```
-   - 如需要启停门禁样例，可追加 `--with-hooks`（默认禁用，需用户审核后再将 `enabled` 设为 `true`）；已有其他 CI 时可传 `--no-ci`。
+   - 如需要启停门禁样例，可追加 `--with-hooks`（生成 Antigravity 格式模板且默认 `enabled: false`，需审核后启用；若用其他宿主请按其规范微调外层字段）；已有其他 CI 时可传 `--no-ci`。
 3. **贴合业务定制**：
    - 补全 `docs/SPEC.md` 定位与 Non-Goals、`docs/ARCHITECTURE.md` 模块分层及 `.agents/skills/<prefix>-verify/SKILL.md` 真实测试命令。
+   - 若多文件并存版本号（如 `package.json` 与应用清单），在 `.agents/repo-health.json` 配置 `versionFiles` 自动联动校验；生成的 `docs/CHANGELOG.md` 与 `<prefix>-release` 默认使用中文 `[未发布]` / `新增` 标题。
    - 若项目含外部服务或编辑器桥接，严格遵循 [五层定制边界](./references/customization-layers.md)：**MCP 不放入 `skills/`**（个人通用放全局配置，项目成套能力封装进 Plugin）。
 4. **运行门禁验收**：执行 `node <target>/.agents/scripts/check_repo_health.mjs --root <target> --strict`，确认退出码 `0`。
 
@@ -46,7 +47,7 @@ metadata:
    node ./scripts/check_repo_health.mjs --root <target>
    ```
 3. **按五维清单审计现状**：
-   - **Git 与发布溯源**：是否缺少发布 Tag、存在超大混合提交或缺少 `.editorconfig` / `.env.example`（见 [Git、CI 与四权分立](./references/git-release-and-ci.md)）。
+   - **Git 与发布溯源**：是否缺少发布 Tag、存在超大混合提交、缺少 `.editorconfig` / `.env.example`，或根目录/子目录 `.env` / `.env.*` 未被 `.gitignore` 真实忽略（见 [Git、CI 与四权分立](./references/git-release-and-ci.md)）。
    - **文档真 SSOT 与 ADR**：是否多处手抄易变计数/版本号导致漂移、缺少决策原因记录 `DECISIONS.md`（见 [SSOT 与轻量 ADR](./references/docs-ssot-and-adr.md)）。
    - **AI 定制层级边界**：是否把通用专家技能锁死在业务仓文档、把 MCP 混入技能目录、或缺少独立 `review` / `release` SOP（见 [五层定制边界](./references/customization-layers.md)）。
    - **上下文预算与规则腐烂**：`AGENTS.md` 或 Rules 是否超长、写死了过时版本/行数快照、或可用脚本自动拦截的红线仍在靠文字祈祷（见 [上下文预算与防规则腐烂](./references/anti-rule-rot.md)）。
@@ -58,7 +59,7 @@ metadata:
 
 ### 模式 C：按需单点接入（Individual Guardrail / SOP）
 
-- 仅需文档断链、绝对路径与上下文巡检：复制 [`check_repo_health.mjs`](./scripts/check_repo_health.mjs) 至目标仓 `.agents/scripts/`，必要时配 `.agents/repo-health.json` 的 `versionFiles` 联动校验多文件版本号。
+- 仅需文档断链、绝对路径、上下文预算与密钥契约巡检：复制 [`check_repo_health.mjs`](./scripts/check_repo_health.mjs) 至目标仓 `.agents/scripts/`（内置根/子目录 `.env*` `.gitignore` 校验与文档/配置/密钥/常见源码私钥头扫描，第三方 API Token 熵值检测建议搭配 `gitleaks` 或 GitHub Secret Scanning），必要时配 `.agents/repo-health.json` 的 `versionFiles` 联动校验多文件版本号。
 - 仅需补齐单项模板（如 `DECISIONS.md`、`hooks.json` 或 `<prefix>-review`）：按需从 `resources/templates/` 抽取对应模板填入。
 
 ---

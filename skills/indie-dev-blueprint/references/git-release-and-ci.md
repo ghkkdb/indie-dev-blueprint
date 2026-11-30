@@ -21,6 +21,8 @@
 每个新仓库标配以下三项：
 1. **`.editorconfig`**：统一 UTF-8、LF 换行、尾行换行与缩进，消灭跨平台与多 AI 工具协作时的假 diff。
 2. **`.env.example`**：列出所有必需与可选环境变量名称与注释，**值留空**；配合 `.gitignore` 忽略 `.env` 和 `.env.*`（反选 `!.env.example`）。
+   - **多环境与子目录覆盖**：仅写 `.env` 或根锚定 `/.env` 无法保护 `.env.local` 及 Monorepo 子目录 `.env*`；务必补充 `.env.*` 或在对应子目录配 `.gitignore` 与 `.env.example`。
+   - **密钥扫描边界**：`check_repo_health.mjs` 会逐文件核验根目录与子目录 `.env*` 忽略规则，并扫描文档、配置、密钥文件与常见源码中的 PEM/OpenSSH 私钥头（自动跳过已被 `.gitignore` 正确忽略的本地 `.env*`）；第三方 API Token 熵值与 Git 历史扫描建议搭配 `gitleaks` 或 GitHub Secret Scanning。
 3. **`.github/workflows/ci.yml`**：至少跑两道门禁：
    - 仓检门禁（`check_repo_health.mjs --root . --strict`）
    - 项目自身的构建与测试套件

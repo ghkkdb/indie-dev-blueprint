@@ -13,7 +13,7 @@ export const STACK_PRESETS = {
     verifyCommand: '<填入你的项目测试命令>',
     lintCommand: 'node .agents/scripts/check_repo_health.mjs --root . --strict',
     codeGlobs: 'src/**/*, scripts/**/*',
-    stackGitignore: 'out/\nbuild/',
+    stackGitignore: 'out/\ndist/\nbuild/',
     ciSetupBlock: `      - name: Configure runtime
         run: echo "Configure toolchain for your stack in .github/workflows/ci.yml"`,
     ciTestStep: `      - name: Run project verification

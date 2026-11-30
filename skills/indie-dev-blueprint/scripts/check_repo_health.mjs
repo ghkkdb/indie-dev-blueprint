@@ -35,10 +35,53 @@ const TEXT_SCAN_EXTENSIONS = new Set([
   '.cfg',
   '.env',
   '.example',
+  '.pem',
+  '.key',
+  '.p8',
+  '.crt',
+  '.cer',
+  '.conf',
+  '.properties',
+  '.xml',
+  '.tf',
+  '.tfvars',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.ts',
+  '.tsx',
+  '.jsx',
+  '.py',
+  '.rs',
+  '.go',
+  '.gd',
+  '.tscn',
+  '.tres',
+  '.java',
+  '.kt',
+  '.kts',
+  '.swift',
+  '.dart',
+  '.sh',
+  '.bash',
+  '.zsh',
+  '.ps1',
+  '.cs',
+  '.c',
+  '.h',
+  '.cpp',
+  '.hpp',
+  '.rb',
+  '.php',
+  '.sql',
 ]);
 
+const PRIVATE_KEY_FILENAMES = new Set(['id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa']);
+const MAX_KEY_SCAN_BYTES = 2 * 1024 * 1024;
+const ENV_EXEMPT = new Set(['.env.example', '.env.sample', '.env.template', '.env.dist']);
+
 const PRIVATE_KEY_RE = new RegExp(
-  `-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----`,
+  ['-----BEGIN ', '(?:RSA |EC |DSA |OPENSSH |PGP )?', 'PRIVATE KEY-----'].join(''),
 );
 
 function printHelp() {
@@ -263,6 +306,133 @@ function safeDecode(text) {
   }
 }
 
+function isLocalEnvFilename(base) {
+  return (base === '.env' || base.startsWith('.env.')) && !ENV_EXEMPT.has(base);
+}
+
+function globToRegexBody(pat) {
+  let re = '';
+  let i = 0;
+  while (i < pat.length) {
+    if (pat.startsWith('/**', i) && i + 3 === pat.length) {
+      re += '(?:/.*)?';
+      i += 3;
+      continue;
+    }
+    if (pat.startsWith('**/', i)) {
+      re += '(?:.+/)?';
+      i += 3;
+      continue;
+    }
+    if (pat.startsWith('**', i)) {
+      re += '.*';
+      i += 2;
+      continue;
+    }
+    const ch = pat[i];
+    if (ch === '*') {
+      re += '[^/]*';
+    } else if (ch === '?') {
+      re += '[^/]';
+    } else {
+      re += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    i += 1;
+  }
+  return re;
+}
+
+function compileGitignoreRule(rawLine) {
+  let pat = rawLine.replace(/\r$/, '').trim();
+  if (!pat || pat.startsWith('#')) return null;
+
+  let negated = false;
+  if (pat.startsWith('!')) {
+    negated = true;
+    pat = pat.slice(1);
+  }
+  if (!pat) return null;
+
+  let dirOnly = false;
+  if (pat.endsWith('/')) {
+    dirOnly = true;
+    pat = pat.replace(/\/+$/, '');
+  }
+  if (!pat) return null;
+
+  const anchored = pat.startsWith('/') || pat.includes('/');
+  if (pat.startsWith('/')) {
+    pat = pat.slice(1);
+  }
+  if (!pat) return null;
+
+  return {
+    negated,
+    dirOnly,
+    anchored,
+    regex: new RegExp(`^${globToRegexBody(pat)}$`),
+  };
+}
+
+function loadGitignoreRules(rootDir, giDir, cache) {
+  if (cache.has(giDir)) {
+    return cache.get(giDir);
+  }
+  const giPath = giDir === '.' ? path.join(rootDir, '.gitignore') : path.join(rootDir, giDir, '.gitignore');
+  let rules = [];
+  if (fs.existsSync(giPath) && fs.statSync(giPath).isFile()) {
+    const lines = fs.readFileSync(giPath, 'utf8').split(/\r?\n/);
+    rules = lines.map(compileGitignoreRule).filter(Boolean);
+  }
+  cache.set(giDir, rules);
+  return rules;
+}
+
+function isIgnoredByGitignore(rootDir, relPosix, cache) {
+  const parentDir = path.posix.dirname(relPosix);
+  const ancestorDirs = ['.'];
+  if (parentDir !== '.') {
+    let curr = '';
+    for (const seg of parentDir.split('/')) {
+      curr = curr ? `${curr}/${seg}` : seg;
+      ancestorDirs.push(curr);
+    }
+  }
+
+  let ignored = false;
+  for (const giDir of ancestorDirs) {
+    const rules = loadGitignoreRules(rootDir, giDir, cache);
+    if (rules.length === 0) continue;
+
+    const relFromGi = giDir === '.' ? relPosix : relPosix.slice(giDir.length + 1);
+    const base = path.posix.basename(relFromGi);
+    const relParent = path.posix.dirname(relFromGi);
+    const dirSegments = relParent === '.' ? [] : relParent.split('/');
+    const dirPrefixes = [];
+    let prefix = '';
+    for (const seg of dirSegments) {
+      prefix = prefix ? `${prefix}/${seg}` : seg;
+      dirPrefixes.push(prefix);
+    }
+
+    for (const rule of rules) {
+      let matched = false;
+      if (rule.dirOnly) {
+        matched = rule.anchored
+          ? dirPrefixes.some((p) => rule.regex.test(p))
+          : dirSegments.some((s) => rule.regex.test(s));
+      } else {
+        matched = rule.anchored ? rule.regex.test(relFromGi) : rule.regex.test(base);
+      }
+      if (matched) {
+        ignored = !rule.negated;
+      }
+    }
+  }
+
+  return ignored;
+}
+
 export function runRepoHealthCheck({ root = '.', config: explicitConfigPath, strict = false } = {}) {
   const rootDir = path.resolve(root);
   if (!fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) {
@@ -389,51 +559,69 @@ export function runRepoHealthCheck({ root = '.', config: explicitConfigPath, str
   }
 
   // 4. Secret & .env contract check + private key header scan
-  const rootEntries = fs.readdirSync(rootDir, { withFileTypes: true });
-  const envExempt = new Set(['.env.example', '.env.sample', '.env.template', '.env.dist']);
-  const localEnvFiles = rootEntries
-    .filter((e) => e.isFile() && (e.name === '.env' || e.name.startsWith('.env.')) && !envExempt.has(e.name))
-    .map((e) => e.name);
-
-  if (localEnvFiles.length > 0) {
-    if (!fs.existsSync(path.join(rootDir, '.env.example'))) {
-      addWarning(
-        'MISSING_ENV_EXAMPLE',
-        '.env.example',
-        null,
-        `Local env file(s) detected (${localEnvFiles.join(', ')}) without a .env.example contract.`,
-      );
+  const localEnvFiles = files.filter((f) => isLocalEnvFilename(path.basename(f.relPosix)));
+  const envByDir = new Map();
+  for (const f of localEnvFiles) {
+    const dirPosix = path.posix.dirname(f.relPosix);
+    if (!envByDir.has(dirPosix)) {
+      envByDir.set(dirPosix, []);
     }
-    const gitignorePath = path.join(rootDir, '.gitignore');
-    if (!fs.existsSync(gitignorePath)) {
-      addError(
-        'ENV_NOT_GITIGNORED',
-        '.gitignore',
-        null,
-        `Local env file(s) (${localEnvFiles.join(', ')}) exist without a .gitignore protecting .env.`,
-      );
-    } else {
-      const giLines = fs
-        .readFileSync(gitignorePath, 'utf8')
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter((l) => l && !l.startsWith('#'));
-      const coversEnv = giLines.some((l) => /^(?:\*\*\/|\/)?\.env(?:\*|\/\*|\.\*)?$|^\*\.env$/.test(l));
-      if (!coversEnv) {
-        addError(
-          'ENV_NOT_GITIGNORED',
-          '.gitignore',
+    envByDir.get(dirPosix).push(f);
+  }
+
+  const hasRootEnvExample = fs.existsSync(path.join(rootDir, '.env.example'));
+  for (const [dirPosix, dirFiles] of envByDir.entries()) {
+    const fileList = dirFiles.map((f) => f.relPosix).join(', ');
+    if (dirPosix === '.') {
+      if (!hasRootEnvExample) {
+        addWarning(
+          'MISSING_ENV_EXAMPLE',
+          '.env.example',
           null,
-          `Local env file(s) (${localEnvFiles.join(', ')}) exist, but .gitignore does not ignore .env.`,
+          `Local env file(s) detected (${fileList}) without a .env.example contract.`,
+        );
+      }
+    } else {
+      const localExampleRel = `${dirPosix}/.env.example`;
+      const hasLocalExample = fs.existsSync(path.join(rootDir, dirPosix, '.env.example'));
+      if (!hasLocalExample && !hasRootEnvExample) {
+        addWarning(
+          'MISSING_ENV_EXAMPLE',
+          localExampleRel,
+          null,
+          `Local env file(s) detected (${fileList}) without a ${localExampleRel} or root .env.example contract.`,
         );
       }
     }
   }
 
+  const gitignoreCache = new Map();
+  const unprotectedEnvFiles = localEnvFiles.filter(
+    (f) => !isIgnoredByGitignore(rootDir, f.relPosix, gitignoreCache),
+  );
+  if (unprotectedEnvFiles.length > 0) {
+    addError(
+      'ENV_NOT_GITIGNORED',
+      '.gitignore',
+      null,
+      `Local env file(s) not ignored by .gitignore: ${unprotectedEnvFiles.map((f) => f.relPosix).join(', ')}.`,
+    );
+  }
+
   for (const f of files) {
     const ext = path.extname(f.relPosix).toLowerCase();
     const base = path.basename(f.relPosix);
-    if (!TEXT_SCAN_EXTENSIONS.has(ext) && !base.startsWith('.env')) continue;
+    if (!TEXT_SCAN_EXTENSIONS.has(ext) && !PRIVATE_KEY_FILENAMES.has(base) && !base.startsWith('.env')) {
+      continue;
+    }
+    if (isLocalEnvFilename(base) && isIgnoredByGitignore(rootDir, f.relPosix, gitignoreCache)) {
+      continue;
+    }
+    try {
+      if (fs.statSync(f.fullPath).size > MAX_KEY_SCAN_BYTES) continue;
+    } catch {
+      continue;
+    }
     const raw = fs.readFileSync(f.fullPath, 'utf8');
     if (PRIVATE_KEY_RE.test(raw)) {
       addError('PRIVATE_KEY_HEADER', f.relPosix, null, 'Private key material header detected in repository file.');
