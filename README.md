@@ -21,7 +21,8 @@
 - [5 个项目级 SOP 技能闭环](#5-个项目级-sop-技能闭环)
 - [ELI5 结合原则：克制用法与禁区](#eli5-结合原则克制用法与禁区)
 - [快速安装](#快速安装)
-- [使用方式（对话驱动 & CLI 脚本）](#使用方式对话驱动--cli-脚本)
+- [三大场景接入指南（初次搭建 / 老项目 / 升级更新）](#三大场景接入指南初次搭建--老项目--升级更新)
+- [CLI 脚本参考（零外部依赖）](#cli-脚本参考零外部依赖)
 - [本仓库自举与验证](#本仓库自举与验证)
 - [开源许可](#开源许可)
 
@@ -193,26 +194,117 @@ git clone https://github.com/ghkkdb/indie-dev-blueprint.git
 
 ---
 
-## 使用方式（对话驱动 & CLI 脚本）
+## 三大场景接入指南（初次搭建 / 老项目 / 升级更新）
 
-### A. 在 AI 对话中直接唤起
+根据项目当前所处阶段，选择对应的接入姿势。核心原则是：**新项目一次铺平骨架；老项目先审计、绝不盲覆；已接入项目只覆脚本、增量合并定制文件**。
 
-安装完成后，在任意新项目或老项目中对你的 AI 助手说：
+### 场景 1：初次搭建新项目（从零起手）
 
-- **新项目起手**：`用 indie-dev-blueprint 帮我初始化这个 Node/Python/Godot 项目的工程结构与 .agents/ 体系`
-- **老项目体检**：`用 indie-dev-blueprint 审计我当前仓库的文档、Git 发布规范与 .agents/ 设计，并给出最小改造方案`
-- **单点加护栏**：`帮我把 indie-dev-blueprint 的 check_repo_health.mjs 和 ADR 模板接入当前仓库`
+适合刚建好空仓库、准备开始写第一行代码的场景。
 
-### B. 直接运行命令行脚本（零外部依赖，需 Node.js >= 18）
+1. **确认 3 项信息**：目标目录（`--target`）、项目名称与技能前缀（`--name` / `--prefix`）、技术栈预设（`--stack`：`generic` | `node` | `python` | `rust` | `go` | `godot` | `mobile`）。
+2. **唤起 AI 对话（模式 A）**，或直接运行脚本先演练再落地：
 
-#### 1. `init_project.mjs` —— 项目脚手架生成器
+   - **对话提示词示例**：
+     > `用 indie-dev-blueprint 帮我初始化这个 <Node/Python/Godot> 项目的工程结构与 .agents/ 体系，项目名 <My App>，前缀 <myapp>`
+   - **CLI 命令**：
+     ```bash
+     # 1) 先预览将生成的文件清单（不落盘）
+     node <skill-dir>/scripts/init_project.mjs --target ../my-app --name "My App" --prefix myapp --stack node --dry-run
+
+     # 2) 正式生成完整骨架（默认安全跳过已存在文件）
+     node <skill-dir>/scripts/init_project.mjs --target ../my-app --name "My App" --prefix myapp --stack node
+     ```
+     > 需要启停门禁样例可追加 `--with-hooks`（默认 `enabled: false`）；已有自己的 CI 工作流可追加 `--no-ci`。
+
+3. **初始化后必做 3 件事**：
+   - 补齐 [`docs/SPEC.md`](skills/indie-dev-blueprint/resources/templates/docs/SPEC.md.tpl) 的定位与 Non-Goals、[`docs/ARCHITECTURE.md`](skills/indie-dev-blueprint/resources/templates/docs/ARCHITECTURE.md.tpl) 的模块分层；
+   - 将 `.agents/skills/<prefix>-verify/SKILL.md` 里的测试命令替换为真实命令；若多文件并存版本号（如 `package.json` 与应用清单），在 `.agents/repo-health.json` 配好 `versionFiles`；
+   - 运行严格门禁确认退出码为 `0`：
+     ```bash
+     node .agents/scripts/check_repo_health.mjs --root . --strict
+     ```
+
+---
+
+### 场景 2：老项目接入（渐进审计，绝不盲覆已有文件）
+
+适合已经有源码、文档、`.gitignore` 或 CI 的存量仓库。**铁律：先只读体检，严禁上来就加 `--force` 覆盖现有业务文件**（`init_project.mjs` 默认会自动跳过所有已存在文件）。
+
+- **方式 A · AI 对话审计（推荐，对应模式 B）**：
+  > `用 indie-dev-blueprint 审计我当前仓库的文档、Git 发布规范与 .agents/ 设计，先按 ELI5 说明风险后果，再给出不覆盖已有文件的最小改造方案`
+- **方式 B · CLI 分步接入**：
+  ```bash
+  # 1) 先对老仓库做只读健康体检，摸清断链、绝对路径、.env 隐患与规则腐烂
+  node <skill-dir>/scripts/check_repo_health.mjs --root .
+
+  # 2) 预览哪些模板文件会被新建、哪些已有文件会被安全跳过
+  node <skill-dir>/scripts/init_project.mjs --target . --name "Existing App" --prefix app --stack node --dry-run
+
+  # 3) 补齐缺失文件（已有 CI 可加 --no-ci）
+  node <skill-dir>/scripts/init_project.mjs --target . --name "Existing App" --prefix app --stack node --no-ci
+  ```
+- **老项目最常见的 2 处手动合并点**：
+  1. **`.gitignore` 合并**：脚本检测到已有 `.gitignore` 时会自动跳过；请对照 [gitignore.snippet.tpl](skills/indie-dev-blueprint/resources/templates/gitignore.snippet.tpl)，把 `.env` / `.env.*`（反选 `!.env.example`）和 `/.agents/skills/*` 白名单片段手动并入原有 `.gitignore`。
+  2. **现有文档渐进收敛**：不必一口气推翻旧笔记，可先保留原有结构，逐步将散落说明归拢进 `docs/` 下的 6 份 SSOT 文档。
+- **方式 C · 轻量单点接入**：若暂时不想铺完整骨架，仅需把 [`check_repo_health.mjs`](skills/indie-dev-blueprint/scripts/check_repo_health.mjs) 复制到 `.agents/scripts/` 并按需引入 `docs/DECISIONS.md`（ADR）即可。
+
+---
+
+### 场景 3：已接入项目的更新与升级（同步新版蓝图，保留业务定制）
+
+当你此前已经用本蓝图初始化了项目，如今 `indie-dev-blueprint` 发布了新版本（例如新增了门禁检查项或模板工作流），升级时**务必把仓库里的文件分成两类处理**：
+
+| 文件类别 | 具体路径 | 升级策略 |
+|---|---|---|
+| **通用门禁脚本（无业务定制）** | `.agents/scripts/check_repo_health.mjs` | **直接覆盖更新**即可立即获得最新检测能力。 |
+| **已含业务定制的文件** | `AGENTS.md`、`docs/*.md`、`.agents/repo-health.json`、`.agents/rules/*.md`、`.agents/skills/<prefix>-*/SKILL.md`、`.gitignore`、`.github/workflows/ci.yml` | **严禁使用 `init_project.mjs --force` 硬覆盖**！只对照新版模板做增量合并（`git diff` 审校）。 |
+
+**标准升级 5 步**：
+
+1. **更新全局/本地安装好的蓝图技能**：
+   ```bash
+   # 若通过 skills CLI 安装，重新拉取最新版本
+   npx skills add ghkkdb/indie-dev-blueprint
+
+   # 若通过 git clone 安装，在克隆目录拉取最新提交
+   git pull origin main
+   ```
+2. **确认目标项目工作区干净**：先在目标仓库执行 `git status --short`，确保没有未提交的临时改动混进升级 diff。
+3. **执行升级（二选一）**：
+   - **AI 对话增量升级（推荐）**：
+     > `indie-dev-blueprint 已更新到最新版，请参照最新 SKILL.md 与 templates/ 对比我当前仓库的 .agents/ 与 docs/，直接更新 check_repo_health.mjs，对其余已定制文件只做保留业务逻辑的增量合并`
+   - **手动 CLI 升级**：
+     ```bash
+     # a) 直接同步最新的零依赖仓检脚本
+     cp <skill-dir>/scripts/check_repo_health.mjs .agents/scripts/check_repo_health.mjs
+
+     # b) 用 --dry-run 看一眼新版是否新增了以前没有的模板文件（只补缺，不加 --force）
+     node <skill-dir>/scripts/init_project.mjs --target . --dry-run
+
+     # c) 对照本仓库 CHANGELOG.md 与目标模板 diff，按需把新章节/新约束合并进已有文件
+     ```
+     版本变更清单见 [CHANGELOG.md](CHANGELOG.md)。
+4. **全量门禁复核**：升级后在目标仓库跑一遍严格仓检与项目测试，排查新版脚本新检出的历史隐患（如子目录 `.env.*` 或源码私钥头）：
+   ```bash
+   node .agents/scripts/check_repo_health.mjs --root . --strict
+   ```
+5. **独立原子提交**：确认 `git diff` 无误后，单独提交一次 `chore(agents): upgrade indie-dev-blueprint guardrails` 留痕。
+
+---
+
+## CLI 脚本参考（零外部依赖）
+
+所有脚本均仅使用 Node.js 18+ 内置标准库（`<skill-dir>` 为技能安装目录，如 `skills/indie-dev-blueprint` 或 `~/.gemini/config/skills/indie-dev-blueprint`）。
+
+### 1. `init_project.mjs` —— 项目脚手架生成器
 
 ```bash
 # 先预览计划生成的文件（不落盘）
-node skills/indie-dev-blueprint/scripts/init_project.mjs --target ../my-app --name "My App" --prefix myapp --stack node --dry-run
+node <skill-dir>/scripts/init_project.mjs --target ../my-app --name "My App" --prefix myapp --stack node --dry-run
 
 # 正式生成完整骨架（默认安全跳过已存在文件，不误覆）
-node skills/indie-dev-blueprint/scripts/init_project.mjs --target ../my-app --name "My App" --prefix myapp --stack node
+node <skill-dir>/scripts/init_project.mjs --target ../my-app --name "My App" --prefix myapp --stack node
 ```
 
 | 参数 | 默认值 | 说明 |
@@ -224,11 +316,11 @@ node skills/indie-dev-blueprint/scripts/init_project.mjs --target ../my-app --na
 | `--with-hooks` | `false` | 额外生成 Antigravity 风格的 `.agents/hooks.json` 启停门禁示例（默认 `enabled: false`；Claude Code 等其他宿主可复用内层命令并按宿主规范微调外层字段） |
 | `--no-ci` | `false` | 跳过生成 `.github/workflows/ci.yml` |
 | `--dry-run` | `false` | 仅打印操作清单，不写入磁盘 |
-| `--force` | `false` | 覆盖已存在文件（谨慎使用） |
+| `--force` | `false` | 覆盖已存在文件（谨慎使用，已接入项目升级禁用） |
 
 7 种内置技术栈预设详情见 [技术栈预设速查](skills/indie-dev-blueprint/references/stack-presets.md)。
 
-#### 2. `check_repo_health.mjs` —— 仓库健康与防腐烂门禁
+### 2. `check_repo_health.mjs` —— 仓库健康与防腐烂门禁
 
 ```bash
 # 在任意仓库运行严格检查（警告也视为失败）
