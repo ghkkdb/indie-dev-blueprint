@@ -16,7 +16,7 @@
 1. **先读后改，守住不变量**：修改模块前先确认 [ARCHITECTURE.md](docs/ARCHITECTURE.md) 中的永久不变量与 [DECISIONS.md](docs/DECISIONS.md) 中的既有权衡。
 2. **机器门禁为准**：任何功能或结构改动后，必须执行 `{{VERIFY_COMMAND}}` 与 `{{LINT_COMMAND}}`，以真实退出码为准；未实际运行不得声称通过。
 3. **凭据与本机路径零入库**：密钥走本地 `.env`（契约见 [`.env.example`](.env.example)），文档与规则禁止出现本机绝对路径或临时日志链接。
-4. **收口同步**：完成里程碑或变更架构契约时，通过 `{{SKILL_PREFIX}}-doc-sync` 同步文档并清理过时规则。
+4. **收口同步**：每完成 [TASKS.md](docs/TASKS.md) 中的一项任务、达到里程碑或变更架构契约后，主动通过 `{{SKILL_PREFIX}}-doc-sync` 同步进度与受影响文档并清理过时规则（日常小步仅更新 `TASKS.md`，不向 `CHANGELOG.md` 写流水账）。
 
 ## 项目专属 SOP 技能路由（`.agents/skills/`）
 

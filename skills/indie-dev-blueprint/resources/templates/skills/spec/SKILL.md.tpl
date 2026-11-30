@@ -8,7 +8,7 @@ description: 在为 {{PROJECT_NAME}} 开发新功能、重构架构或修改数�
 ## 执行步骤
 
 1. **一句话人话价值检验（ELI5 Sanity Check）**：动笔前先用 1~2 句不含专业术语的大白话说明“这次改动到底解决什么真实问题”；若讲不清楚，大概率属于过度设计，需先收敛范围。
-2. **核对基线与边界**：阅读 [SPEC.md](../../../docs/SPEC.md) 的 Non-Goals 与 [ARCHITECTURE.md](../../../docs/ARCHITECTURE.md) 的模块分层及永久不变量，确认需求未越界。
+2. **核对任务与基线边界**：先确认 [TASKS.md](../../../docs/TASKS.md) 的当前焦点与验收标准，再阅读 [SPEC.md](../../../docs/SPEC.md) 的 Non-Goals 与 [ARCHITECTURE.md](../../../docs/ARCHITECTURE.md) 的模块分层及永久不变量，确认需求未越界。
 3. **排查已有权衡**：查阅 [DECISIONS.md](../../../docs/DECISIONS.md)，确认拟改逻辑是否受既有 ADR 约束；若需推翻旧决策，必须先新增替代 ADR。
 4. **盘点影响面**：列出拟修改的模块、数据模型、外部接口及持久化字段。
 5. **明确兼容与回滚**：

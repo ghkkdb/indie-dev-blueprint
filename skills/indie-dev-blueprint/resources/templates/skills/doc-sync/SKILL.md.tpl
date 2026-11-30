@@ -1,6 +1,6 @@
 ---
 name: {{SKILL_PREFIX}}-doc-sync
-description: 在功能收口、架构调整或发布前使用，对照 git diff 精准同步六份核心文档并巡检 .agents/ 规则是否过时，防止文档与规则腐烂。
+description: 在完成任务、功能收口、架构调整、切换新会话前或发布前使用，对照 git diff 精准同步六份核心文档并巡检 .agents/ 规则是否过时，防止文档与规则腐烂。
 ---
 
 # {{PROJECT_NAME}} · 文档收口与防规则腐烂（Doc Sync）
@@ -18,7 +18,7 @@ git diff --stat
 
 | 本次变更内容 | 必检同步目标 |
 |---|---|
-| 需求推进、里程碑完成 | 更新 [TASKS.md](../../../docs/TASKS.md)（勾选完成项、保持焦点合理） |
+| 任务推进/完成、切换会话收口 | 更新 [TASKS.md](../../../docs/TASKS.md)（勾选完成项、保持焦点合理；日常进展不写入 `CHANGELOG.md`） |
 | 产品范围或核心交互变更 | 核对并更新 [SPEC.md](../../../docs/SPEC.md) |
 | 模块分层、永久不变量、验证命令变更 | 更新 [ARCHITECTURE.md](../../../docs/ARCHITECTURE.md) |
 | 重要架构取舍或推翻既有方案 | 在 [DECISIONS.md](../../../docs/DECISIONS.md) 追加一条 ADR |

@@ -90,8 +90,17 @@ test('init_project.mjs scaffolds node + hooks with zero leftover placeholders an
     assert.equal(/\{\{[A-Z0-9_]+\}\}/.test(content), false, `Leftover placeholder in ${filePath}`);
   }
 
+  const agentsMd = fs.readFileSync(path.join(tmp, 'AGENTS.md'), 'utf8');
+  const specSkillMd = fs.readFileSync(path.join(tmp, '.agents', 'skills', 'mysaas-spec', 'SKILL.md'), 'utf8');
+  const verifySkillMd = fs.readFileSync(path.join(tmp, '.agents', 'skills', 'mysaas-verify', 'SKILL.md'), 'utf8');
+
   assert.match(fs.readFileSync(path.join(tmp, 'docs', 'SPEC.md'), 'utf8'), /ELI5/);
-  assert.match(fs.readFileSync(path.join(tmp, '.agents', 'skills', 'mysaas-spec', 'SKILL.md'), 'utf8'), /ELI5 Sanity Check/);
+  assert.match(agentsMd, /docs\/TASKS\.md/);
+  assert.match(agentsMd, /mysaas-doc-sync/);
+  assert.match(specSkillMd, /ELI5 Sanity Check/);
+  assert.match(specSkillMd, /docs\/TASKS\.md/);
+  assert.match(verifySkillMd, /docs\/TASKS\.md/);
+  assert.match(verifySkillMd, /mysaas-doc-sync/);
   assert.match(fs.readFileSync(path.join(tmp, '.agents', 'skills', 'mysaas-review', 'SKILL.md'), 'utf8'), /ELI5/);
 
   const health = spawnSync(
