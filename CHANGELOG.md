@@ -1,25 +1,37 @@
-# Changelog
+# 变更日志（CHANGELOG）
 
-All notable changes to this project will be documented in this file.
+本项目的所有重要变更都将记录在此文件中。
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，并遵循[语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/)。
+
+## [1.2.0] - 2026-11-30
+
+### 新增
+
+- **仓检配置自举与测试扩展**：在仓库根目录新增 `.agents/repo-health.json`，通过 `versionFiles` 自动校验 `package.json` 与 `skills/indie-dev-blueprint/SKILL.md` 版本号同步；在 `tests/blueprint.test.mjs` 扩充 `generic` `.gitignore`、根/子目录 `.env.*` 忽略规则、源码/密钥文件私钥头扫描与自举校验用例。
+
+### 优化
+
+- **对齐 `generic` 预设文档与脚本**：同步 `init_project.mjs` 与 `references/stack-presets.md` 中的 `generic` 默认忽略列表（统一为 `out/`、`dist/`、`build/`）。
+- **升级 `.env` 与私钥扫描门禁**：在 `check_repo_health.mjs` 新增零依赖 `.gitignore` 规则匹配（支持锚定、目录规则、通配符、否定反转及嵌套子目录 `.gitignore`），逐文件核验全仓 `.env` / `.env.*` 与 `.env.example` 契约；扩展私钥头扫描至证书/配置及常见源码文件与常见私钥文件名（带 2 MiB 体积上限，并自动跳过已被 `.gitignore` 正确忽略的本地 `.env`）。
+- **同步技能与边界说明**：将 `versionFiles` 自举、根/子目录 `.env*` `.gitignore` 校验、私钥扫描边界（建议配合 `gitleaks` 或 GitHub Secret Scanning）及 Antigravity `hooks.example.json` 跨宿主适配说明同步写入 `SKILL.md`、`references/git-release-and-ci.md`、`references/customization-layers.md` 与 `README.md`。
+- **文档默认中文化**：将根 `CHANGELOG.md`、`docs/CHANGELOG.md.tpl` 与 `skills/release/SKILL.md.tpl` 的默认小节标题调整为中文（`[未发布]` / `新增`）。
 
 ## [1.1.0] - 2026-11-28
 
-### Added
+### 新增
 
-- **Restrained ELI5 Integration**:
-  - Added a "30-second ELI5 Tour" and an explicit "ELI5 Principles & Boundaries" section to `README.md` explaining where plain-language communication belongs (human onboarding, over-engineering checks, risk-consequence reporting) and where it is strictly excluded (`AGENTS.md`, `.agents/rules/`, machine linter output).
-  - Updated `docs/SPEC.md.tpl` with an `一句话大白话（ELI5）` field.
-  - Updated `skills/spec/SKILL.md.tpl` with an ELI5 Sanity Check before coding to prevent over-engineering.
-  - Updated `skills/review/SKILL.md.tpl` and Audit Mode in `SKILL.md` so risk reports lead with a 1-sentence plain-language consequence before exact engineering fixes.
+- **克制融入 ELI5 原则**：
+  - 在 `README.md` 新增“30 秒大白话导览（ELI5）”与“ELI5 结合原则：克制用法与禁区”，明确大白话用于人类上手、防过度设计与风险后果说明，严禁渗入 `AGENTS.md`、`.agents/rules/` 与机器门禁输出。
+  - 在 `docs/SPEC.md.tpl` 增加 `一句话大白话（ELI5）` 字段。
+  - 在 `skills/spec/SKILL.md.tpl` 增加编码前的“一句话人话价值检验（ELI5 Sanity Check）”以防止过度设计。
+  - 更新 `skills/review/SKILL.md.tpl` 与 `SKILL.md` 的模式 B（审计与升级），要求重要风险汇报先用 1 句大白话说明后果，再给出精确文件路径与修复方案。
 
 ## [1.0.0] - 2026-11-28
 
-### Added
+### 新增
 
-- **Skill Entry & Manuals**: Created `skills/indie-dev-blueprint/SKILL.md` with three execution modes (Bootstrap, Audit & Upgrade, Individual Guardrail) and five progressive-disclosure manuals covering five-layer AI customization boundaries (Rules / Skills / Hooks / MCP / Plugins), SSOT + ADR governance, atomic Git/release/CI practices, anti-rule-rot principles, and seven stack presets.
-- **Zero-Dependency Tooling**: Implemented `init_project.mjs` (supports `generic`, `node`, `python`, `rust`, `go`, `godot`, `mobile`, `--dry-run`, `--with-hooks`, `--no-ci`, `--force`) and `check_repo_health.mjs` (checks context budget, Markdown links outside code blocks, machine-absolute path leaks, `.env`/`.gitignore` contracts, private key headers, skill frontmatter, anti-rule-rot heuristics, and optional multi-file version sync).
-- **Starter Template Suite**: Added templates for `AGENTS.md`, `.editorconfig`, `.env.example`, `.gitignore` snippet, GitHub Actions CI, optional Antigravity `hooks.json`, `repo-health` config, 6 SSOT docs (`SPEC`, `ARCHITECTURE`, `DECISIONS`, `TASKS`, `CHANGELOG`, `RUNBOOK`), 2 `.agents/rules/` templates, and 5 project-level SOP skills (`spec`, `verify`, `review`, `doc-sync`, `release`).
-- **Verification & Documentation**: Added `node:test` automated test suite (`tests/blueprint.test.mjs`), GitHub Actions CI workflow (`.github/workflows/ci.yml`), dogfooded root `AGENTS.md`, MIT `LICENSE`, and comprehensive `README.md`.
+- **技能入口与参考手册**：创建 `skills/indie-dev-blueprint/SKILL.md`（包含新项目初始化、老项目诊断升级、单点接入三种执行模式）及 5 篇渐进式披露手册，覆盖五层 AI 定制边界（Rules / Skills / Hooks / MCP / Plugins）、SSOT + ADR 治理、原子 Git/发版/CI 实践、防规则腐烂原则与 7 种技术栈预设。
+- **零依赖工具脚本**：实现 `init_project.mjs`（支持 `generic`、`node`、`python`、`rust`、`go`、`godot`、`mobile`、`--dry-run`、`--with-hooks`、`--no-ci`、`--force`）与 `check_repo_health.mjs`（检查上下文预算、代码块外 Markdown 断链、本机绝对路径泄露、`.env`/`.gitignore` 契约、私钥头、Skill Frontmatter、防规则腐烂启发式检测及可选多文件版本同步）。
+- **黄金模板套件**：提供 `AGENTS.md`、`.editorconfig`、`.env.example`、`.gitignore` 片段、GitHub Actions CI、可选 Antigravity `hooks.json`、`repo-health` 配置、6 份 SSOT 文档（`SPEC`、`ARCHITECTURE`、`DECISIONS`、`TASKS`、`CHANGELOG`、`RUNBOOK`）、2 份 `.agents/rules/` 模板及 5 个项目级 SOP 技能（`spec`、`verify`、`review`、`doc-sync`、`release`）。
+- **验证与文档体系**：补充基于 `node:test` 的自动化测试套件（`tests/blueprint.test.mjs`）、GitHub Actions CI 工作流（`.github/workflows/ci.yml`）、本仓自举 `AGENTS.md`、MIT `LICENSE` 与完整 `README.md`。

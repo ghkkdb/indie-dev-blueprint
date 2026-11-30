@@ -221,7 +221,7 @@ node skills/indie-dev-blueprint/scripts/init_project.mjs --target ../my-app --na
 | `--name <title>` | 目标目录名 | 项目展示名称（写入 `AGENTS.md` 与文档标题） |
 | `--prefix <slug>` | 自动提取小写 slug | 5 个项目级 SOP 技能前缀（生成 `<prefix>-spec` 等） |
 | `--stack <name>` | `generic` | 技术栈预设：`generic` \| `node` \| `python` \| `rust` \| `go` \| `godot` \| `mobile` |
-| `--with-hooks` | `false` | 额外生成 `.agents/hooks.json` 启停门禁示例（默认 `enabled: false`） |
+| `--with-hooks` | `false` | 额外生成 Antigravity 风格的 `.agents/hooks.json` 启停门禁示例（默认 `enabled: false`；Claude Code 等其他宿主可复用内层命令并按宿主规范微调外层字段） |
 | `--no-ci` | `false` | 跳过生成 `.github/workflows/ci.yml` |
 | `--dry-run` | `false` | 仅打印操作清单，不写入磁盘 |
 | `--force` | `false` | 覆盖已存在文件（谨慎使用） |
@@ -242,7 +242,7 @@ node .agents/scripts/check_repo_health.mjs --root . --strict --json
 1. **上下文预算**：检查 `AGENTS.md`（默认 `<= 120` 行）与 `.agents/rules/*.md`（默认 `<= 80` 行）行数及 `24 KB` 字节上限。
 2. **Markdown 链接完整性**：忽略围栏代码块与行内代码后，校验本地相对链接真实存在，拦截 `file://` URI、逃逸出仓链接及指向 `logs/` `.tools/` `tmp/` 的临时路径。
 3. **本机绝对路径泄露**：检测正文中误留的 Windows 盘符路径、`/Users/<name>/` 或 `/home/<name>/`。
-4. **密钥与 `.env` 契约**：根目录出现 `.env` / `.env.*` 时，校验 `.gitignore` 是否已正确忽略，且提示补齐 `.env.example`；同时扫描配置文件中的私钥头。
+4. **密钥与 `.env` 契约**：逐文件校验根目录及子目录 `.env` / `.env.*` 是否被对应层级 `.gitignore` 真实忽略，并提示补齐 `.env.example`；同时扫描文档、配置、密钥文件与常见源码中的私钥头（自动跳过已被 `.gitignore` 正确忽略的本地 `.env*`）。如需检测第三方 API Token 熵值或历史提交泄露，建议搭配 `gitleaks` 或 GitHub Secret Scanning 等专用工具。
 5. **Skill Frontmatter 校验**：确保 `.agents/skills/*` 与 `skills/*` 均具备合法 `SKILL.md` 及非空 `name`、`description`。
 6. **防规则腐烂（Anti-Rule-Rot）**：在 Rules 与 `SKILL.md` 正文中检出易过时的硬编码行数快照与 `vX.Y.Z` 版本号警告。
 7. **多文件版本联动（可选）**：在 `.agents/repo-health.json` 配置 `versionFiles`（`path` + `regex`），自动校验多份清单文件的版本号完全一致。
@@ -251,7 +251,7 @@ node .agents/scripts/check_repo_health.mjs --root . --strict --json
 
 ## 本仓库自举与验证
 
-本仓库本身严格遵循该黄金模板进行维护（[AGENTS.md](AGENTS.md) · [CHANGELOG.md](CHANGELOG.md) · [CI 工作流](.github/workflows/ci.yml)）。
+本仓库本身严格遵循该黄金模板进行维护（[AGENTS.md](AGENTS.md) · [CHANGELOG.md](CHANGELOG.md) · [CI 工作流](.github/workflows/ci.yml) · [仓检配置](.agents/repo-health.json)，其中 `versionFiles` 自举校验 `package.json` 与 `SKILL.md` 版本号同步）。
 
 在仓库根目录运行：
 
