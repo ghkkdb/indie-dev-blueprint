@@ -4,6 +4,12 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，并遵循[语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/)。
 
+## [1.2.1] - 2026-11-30
+
+### 优化
+
+- **跨会话任务看板同步闭环**：串联 `AGENTS.md.tpl`、`spec`、`verify` 与 `doc-sync` 模板（`spec → verify → doc-sync`），引导 AI 在开工前对齐 `docs/TASKS.md`、完成任务后主动更新看板进度并明确日常小步不刷 `CHANGELOG.md`；同步更新 `README.md` 说明并在 `tests/blueprint.test.mjs` 增加回归断言。
+
 ## [1.2.0] - 2026-11-30
 
 ### 新增

@@ -141,10 +141,10 @@ flowchart TD
 
 | 技能 | 介入时机 | 核心动作 |
 |---|---|---|
-| **`<prefix>-spec`** | 开发前 | 对齐 `SPEC.md` 边界与 `DECISIONS.md` 历史权衡，确认影响面、数据迁移/回滚与可机器验收标准后再写代码。 |
+| **`<prefix>-spec`** | 开发前 | 对齐 `TASKS.md` 焦点、`SPEC.md` 边界与 `DECISIONS.md` 历史权衡，确认影响面、数据迁移/回滚与可机器验收标准后再写代码。 |
 | **`<prefix>-verify`** | 开发后 | 运行 `check_repo_health.mjs --strict` 与项目标准测试命令，以真实退出码作为唯一过关依据。 |
 | **`<prefix>-review`** | 提交/合并前 | 独立开发者自审（或交给独立 Subagent）：按 `git diff` 逐项审查不变量、安全/密钥边界、兼容性与负面测试覆盖度。 |
-| **`<prefix>-doc-sync`** | 里程碑收口 | 对照 `git diff --stat` 精准同步 6 份核心文档，并顺手清理 `.agents/rules/` 中已过时的条文。 |
+| **`<prefix>-doc-sync`** | 任务/里程碑收口 | 对照 `git diff --stat` 精准同步 6 份核心文档（日常任务完成只同步 `TASKS.md`，不刷 `CHANGELOG`），并顺手清理 `.agents/rules/` 中已过时的条文。 |
 | **`<prefix>-release`** | 打包发布 | 干净工作区校验 → 单点升版与 `CHANGELOG` 整理 → 全量回归 → 验包/验签 → 不可变 Git Tag → 四权分立归档。 |
 
 ---
