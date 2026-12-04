@@ -4,6 +4,16 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，并遵循[语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] - 2026-12-04
+
+### 新增
+
+- **防漏挂技能路由门禁（`UNROUTED_SKILL`）**：在 `check_repo_health.mjs` 第 5 项检查中增加 `AGENTS.md` 路由完整性校验；若存在 `AGENTS.md`，对未被 `.gitignore` 忽略的入库技能（`.agents/skills/*` 与 `skills/*`）检查是否在 `AGENTS.md` 挂出路径链接或提及技能名，漏挂时发出 `UNROUTED_SKILL` 警告（未入白名单的工作区本地技能自动跳过），并补齐 `isIgnoredByGitignore` 对目录型无尾斜杠规则的支持与自动化测试。
+
+### 优化
+
+- **紧凑型领域分组技能路由**：升级 `AGENTS.md.tpl` 技能路由区块为「技能路由（按需调用，每次只选一个主专家）」，以单行高密度形式汇聚 5 个项目级 SOP 技能链接并预留常用全局领域专家技能/插件的单点路由位；同步更新 `references/customization-layers.md`、`SKILL.md` 与 `README.md`（含初次搭建 / 老项目接入 / 已接入项目升级三大场景指南）。
+
 ## [1.2.1] - 2026-11-30
 
 ### 优化

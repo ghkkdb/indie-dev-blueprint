@@ -12,7 +12,7 @@ license: MIT
 compatibility: Node.js 18+ (zero external dependencies). Cross-tool compatible (Antigravity, Claude Code, Codex, Cursor).
 metadata:
   author: ghkkdb
-  version: "1.2.1"
+  version: "1.3.0"
 ---
 
 # Indie Dev Blueprint · 独立开发者黄金工程蓝图
