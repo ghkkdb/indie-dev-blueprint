@@ -306,6 +306,23 @@ function safeDecode(text) {
   }
 }
 
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function resolveLocalMarkdownLink(rootDir, mdDir, rawTarget) {
+  const cleanTarget = safeDecode(rawTarget.split('#')[0].split('?')[0]).trim();
+  if (!cleanTarget) return null;
+
+  const normalizedRaw = cleanTarget.replace(/\\/g, '/').replace(/^\.\//, '');
+  const resolved = cleanTarget.startsWith('/')
+    ? path.resolve(rootDir, cleanTarget.slice(1))
+    : path.resolve(mdDir, cleanTarget);
+  const relToRoot = toPosix(path.relative(rootDir, resolved));
+
+  return { cleanTarget, normalizedRaw, resolved, relToRoot };
+}
+
 function isLocalEnvFilename(base) {
   return (base === '.env' || base.startsWith('.env.')) && !ENV_EXEMPT.has(base);
 }
@@ -422,7 +439,9 @@ function isIgnoredByGitignore(rootDir, relPosix, cache) {
           ? dirPrefixes.some((p) => rule.regex.test(p))
           : dirSegments.some((s) => rule.regex.test(s));
       } else {
-        matched = rule.anchored ? rule.regex.test(relFromGi) : rule.regex.test(base);
+        matched = rule.anchored
+          ? rule.regex.test(relFromGi) || dirPrefixes.some((p) => rule.regex.test(p))
+          : rule.regex.test(base) || dirSegments.some((s) => rule.regex.test(s));
       }
       if (matched) {
         ignored = !rule.negated;
@@ -521,14 +540,9 @@ export function runRepoHealthCheck({ root = '.', config: explicitConfigPath, str
         }
         if (isExternalOrAnchorLink(rawTarget)) continue;
 
-        const cleanTarget = safeDecode(rawTarget.split('#')[0].split('?')[0]).trim();
-        if (!cleanTarget) continue;
-
-        const normalizedRaw = cleanTarget.replace(/\\/g, '/').replace(/^\.\//, '');
-        const resolved = cleanTarget.startsWith('/')
-          ? path.resolve(rootDir, cleanTarget.slice(1))
-          : path.resolve(mdDir, cleanTarget);
-        const relToRoot = toPosix(path.relative(rootDir, resolved));
+        const info = resolveLocalMarkdownLink(rootDir, mdDir, rawTarget);
+        if (!info) continue;
+        const { normalizedRaw, resolved, relToRoot } = info;
 
         if (relToRoot === '..' || relToRoot.startsWith('../')) {
           addError('LINK_ESCAPES_ROOT', mf.relPosix, lineNum, `Link escapes repository root: ${rawTarget}`);
@@ -628,7 +642,22 @@ export function runRepoHealthCheck({ root = '.', config: explicitConfigPath, str
     }
   }
 
-  // 5. Skill frontmatter integrity check (.agents/skills/* and skills/*)
+  // 5. Skill frontmatter & AGENTS.md routing check (.agents/skills/* and skills/*)
+  let agentsRaw = null;
+  const agentsLinkedPaths = new Set();
+  if (fs.existsSync(agentsPath)) {
+    agentsRaw = fs.readFileSync(agentsPath, 'utf8');
+    for (const line of stripCodeRegions(agentsRaw).split('\n')) {
+      for (const rawTarget of extractMarkdownLinks(line)) {
+        if (/^file:\/\//i.test(rawTarget) || isExternalOrAnchorLink(rawTarget)) continue;
+        const info = resolveLocalMarkdownLink(rootDir, rootDir, rawTarget);
+        if (info) {
+          agentsLinkedPaths.add(info.relToRoot.replace(/\/+$/, ''));
+        }
+      }
+    }
+  }
+
   const skillRoots = ['.agents/skills', 'skills'];
   for (const sr of skillRoots) {
     const absSr = path.join(rootDir, sr);
@@ -656,6 +685,24 @@ export function runRepoHealthCheck({ root = '.', config: explicitConfigPath, str
       }
       if (!meta.description) {
         addError('MISSING_SKILL_DESCRIPTION', skillMdRel, 1, 'SKILL.md frontmatter requires a non-empty "description" field.');
+      }
+
+      if (agentsRaw !== null && !isIgnoredByGitignore(rootDir, skillMdRel, gitignoreCache)) {
+        const tokens = [meta.name, d.name].filter(Boolean);
+        const isRouted =
+          agentsLinkedPaths.has(skillMdRel) ||
+          agentsLinkedPaths.has(relSkillDir) ||
+          tokens.some((token) =>
+            new RegExp(`(?<![A-Za-z0-9_-])${escapeRegExp(token)}(?![A-Za-z0-9_-])`).test(agentsRaw),
+          );
+        if (!isRouted) {
+          addWarning(
+            'UNROUTED_SKILL',
+            skillMdRel,
+            null,
+            `Skill "${meta.name || d.name}" (${skillMdRel}) is not listed in AGENTS.md skill routing.`,
+          );
+        }
       }
     }
   }

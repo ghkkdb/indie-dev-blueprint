@@ -335,7 +335,7 @@ node .agents/scripts/check_repo_health.mjs --root . --strict --json
 2. **Markdown 链接完整性**：忽略围栏代码块与行内代码后，校验本地相对链接真实存在，拦截 `file://` URI、逃逸出仓链接及指向 `logs/` `.tools/` `tmp/` 的临时路径。
 3. **本机绝对路径泄露**：检测正文中误留的 Windows 盘符路径、`/Users/<name>/` 或 `/home/<name>/`。
 4. **密钥与 `.env` 契约**：逐文件校验根目录及子目录 `.env` / `.env.*` 是否被对应层级 `.gitignore` 真实忽略，并提示补齐 `.env.example`；同时扫描文档、配置、密钥文件与常见源码中的私钥头（自动跳过已被 `.gitignore` 正确忽略的本地 `.env*`）。如需检测第三方 API Token 熵值或历史提交泄露，建议搭配 `gitleaks` 或 GitHub Secret Scanning 等专用工具。
-5. **Skill Frontmatter 校验**：确保 `.agents/skills/*` 与 `skills/*` 均具备合法 `SKILL.md` 及非空 `name`、`description`。
+5. **Skill Frontmatter 与路由完整性校验**：确保 `.agents/skills/*` 与 `skills/*` 均具备合法 `SKILL.md` 及非空 `name`、`description`；若存在 `AGENTS.md`，对入库项目技能未在 `AGENTS.md` 挂出路由链接或提及名称时发出 `UNROUTED_SKILL` 警告（已被 `.gitignore` 忽略的工作区本地技能自动跳过）。
 6. **防规则腐烂（Anti-Rule-Rot）**：在 Rules 与 `SKILL.md` 正文中检出易过时的硬编码行数快照与 `vX.Y.Z` 版本号警告。
 7. **多文件版本联动（可选）**：在 `.agents/repo-health.json` 配置 `versionFiles`（`path` + `regex`），自动校验多份清单文件的版本号完全一致。
 

@@ -18,12 +18,7 @@
 3. **凭据与本机路径零入库**：密钥走本地 `.env`（契约见 [`.env.example`](.env.example)），文档与规则禁止出现本机绝对路径或临时日志链接。
 4. **收口同步**：每完成 [TASKS.md](docs/TASKS.md) 中的一项任务、达到里程碑或变更架构契约后，主动通过 `{{SKILL_PREFIX}}-doc-sync` 同步进度与受影响文档并清理过时规则（日常小步仅更新 `TASKS.md`，不向 `CHANGELOG.md` 写流水账）。
 
-## 项目专属 SOP 技能路由（`.agents/skills/`）
+## 技能路由（按需调用，每次只选一个主专家）
 
-> 通用语言/框架专家技能放用户全局目录；此处仅列本仓库强绑定的工作流：
-
-- **需求对齐（改前）**：[`{{SKILL_PREFIX}}-spec`](.agents/skills/{{SKILL_PREFIX}}-spec/SKILL.md)
-- **回归验收（改后）**：[`{{SKILL_PREFIX}}-verify`](.agents/skills/{{SKILL_PREFIX}}-verify/SKILL.md)
-- **独立自审（提审前）**：[`{{SKILL_PREFIX}}-review`](.agents/skills/{{SKILL_PREFIX}}-review/SKILL.md)
-- **文档收口（里程碑）**：[`{{SKILL_PREFIX}}-doc-sync`](.agents/skills/{{SKILL_PREFIX}}-doc-sync/SKILL.md)
-- **打包发布（发版）**：[`{{SKILL_PREFIX}}-release`](.agents/skills/{{SKILL_PREFIX}}-release/SKILL.md)
+- **项目工程 SOP（`.agents/skills/` 入库）**：[`{{SKILL_PREFIX}}-spec`](.agents/skills/{{SKILL_PREFIX}}-spec/SKILL.md)（改前对齐看板与边界）；[`{{SKILL_PREFIX}}-verify`](.agents/skills/{{SKILL_PREFIX}}-verify/SKILL.md)（改后测试与仓检）；[`{{SKILL_PREFIX}}-review`](.agents/skills/{{SKILL_PREFIX}}-review/SKILL.md)（提审前独立自审）；[`{{SKILL_PREFIX}}-doc-sync`](.agents/skills/{{SKILL_PREFIX}}-doc-sync/SKILL.md)（任务/里程碑同步文档）；[`{{SKILL_PREFIX}}-release`](.agents/skills/{{SKILL_PREFIX}}-release/SKILL.md)（打包、Tag 与归档）。
+- **常用领域专家（用户全局目录 / 插件，按项目按需增删）**：`<领域名>`：`<skill-name>`（`<一句话适用场景与边界>`）。

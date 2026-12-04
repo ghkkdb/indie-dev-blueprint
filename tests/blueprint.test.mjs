@@ -95,6 +95,7 @@ test('init_project.mjs scaffolds node + hooks with zero leftover placeholders an
   const verifySkillMd = fs.readFileSync(path.join(tmp, '.agents', 'skills', 'mysaas-verify', 'SKILL.md'), 'utf8');
 
   assert.match(fs.readFileSync(path.join(tmp, 'docs', 'SPEC.md'), 'utf8'), /ELI5/);
+  assert.match(agentsMd, /技能路由（按需调用，每次只选一个主专家）/);
   assert.match(agentsMd, /docs\/TASKS\.md/);
   assert.match(agentsMd, /mysaas-doc-sync/);
   assert.match(specSkillMd, /ELI5 Sanity Check/);
@@ -353,6 +354,50 @@ test('check_repo_health.mjs scans .pem, source files, and .env.example for priva
     .map((e) => e.file)
     .sort();
   assert.deepEqual(keyFiles, ['.env.example', 'certs/dev.pem', 'src/leaked.js']);
+});
+
+test('check_repo_health.mjs warns UNROUTED_SKILL for tracked unlisted skills while skipping gitignored workspace skills', (t) => {
+  const tmp = makeTempDir('bp-unrouted-skill-');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  initProject({ target: tmp, name: 'RouteCheck', prefix: 'ur', stack: 'node' });
+
+  // 1. Gitignored workspace-only skill (not whitelisted in .gitignore) should NOT warn UNROUTED_SKILL
+  const ignoredSkillDir = path.join(tmp, '.agents', 'skills', 'external-tool');
+  fs.mkdirSync(ignoredSkillDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(ignoredSkillDir, 'SKILL.md'),
+    '---\nname: external-tool\ndescription: Workspace-local external helper skill.\n---\n\n# External Tool\n',
+    'utf8',
+  );
+  const firstReport = runRepoHealthCheck({ root: tmp, strict: true });
+  assert.equal(firstReport.ok, true, JSON.stringify(firstReport));
+  assert.equal(firstReport.warnings.length, 0);
+
+  // 2. Whitelisted tracked skill missing from AGENTS.md MUST warn UNROUTED_SKILL
+  fs.appendFileSync(path.join(tmp, '.gitignore'), '\n!/.agents/skills/ur-deploy/\n', 'utf8');
+  const trackedSkillDir = path.join(tmp, '.agents', 'skills', 'ur-deploy');
+  fs.mkdirSync(trackedSkillDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(trackedSkillDir, 'SKILL.md'),
+    '---\nname: ur-deploy\ndescription: Deploy checklist for RouteCheck.\n---\n\n# Deploy\n',
+    'utf8',
+  );
+  const secondReport = runRepoHealthCheck({ root: tmp, strict: true });
+  assert.equal(secondReport.ok, false);
+  assert.ok(
+    secondReport.warnings.some(
+      (w) => w.code === 'UNROUTED_SKILL' && w.file === '.agents/skills/ur-deploy/SKILL.md',
+    ),
+    JSON.stringify(secondReport),
+  );
+
+  // 3. Adding the skill to AGENTS.md resolves UNROUTED_SKILL
+  fs.appendFileSync(path.join(tmp, 'AGENTS.md'), '\n- **部署发布**：`ur-deploy`（执行部署前核对）。\n', 'utf8');
+  const thirdReport = runRepoHealthCheck({ root: tmp, strict: true });
+  assert.equal(thirdReport.ok, true, JSON.stringify(thirdReport));
+  assert.equal(thirdReport.errors.length, 0);
+  assert.equal(thirdReport.warnings.length, 0);
 });
 
 test('self-check dogfooding: indie-dev-blueprint repository passes strict health check', () => {

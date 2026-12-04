@@ -34,7 +34,7 @@ metadata:
    ```
    - 如需要启停门禁样例，可追加 `--with-hooks`（生成 Antigravity 格式模板且默认 `enabled: false`，需审核后启用；若用其他宿主请按其规范微调外层字段）；已有其他 CI 时可传 `--no-ci`。
 3. **贴合业务定制**：
-   - 补全 `docs/SPEC.md` 定位与 Non-Goals、`docs/ARCHITECTURE.md` 模块分层及 `.agents/skills/<prefix>-verify/SKILL.md` 真实测试命令。
+   - 补全 `docs/SPEC.md` 定位与 Non-Goals、`docs/ARCHITECTURE.md` 模块分层及 `.agents/skills/<prefix>-verify/SKILL.md` 真实测试命令，并按需在 `AGENTS.md` 的「技能路由」区补充本项目常用的领域/全局专家技能名与一句话边界（不写本机路径）。
    - 若多文件并存版本号（如 `package.json` 与应用清单），在 `.agents/repo-health.json` 配置 `versionFiles` 自动联动校验；生成的 `docs/CHANGELOG.md` 与 `<prefix>-release` 默认使用中文 `[未发布]` / `新增` 标题。
    - 若项目含外部服务或编辑器桥接，严格遵循 [五层定制边界](./references/customization-layers.md)：**MCP 不放入 `skills/`**（个人通用放全局配置，项目成套能力封装进 Plugin）。
 4. **运行门禁验收**：执行 `node <target>/.agents/scripts/check_repo_health.mjs --root <target> --strict`，确认退出码 `0`。
